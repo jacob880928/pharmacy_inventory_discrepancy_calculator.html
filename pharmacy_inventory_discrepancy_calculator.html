@@ -1,0 +1,204 @@
+
+<style>
+  .calc-wrap { padding: 1.5rem 0; max-width: 640px; }
+  .section-label { font-size: 13px; color: var(--color-text-secondary); font-weight: 500; margin-bottom: 8px; text-transform: none; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 13px; color: var(--color-text-secondary); }
+  .field input, .field select { width: 100%; box-sizing: border-box; }
+  .divider { border: none; border-top: 0.5px solid var(--color-border-tertiary); margin: 1.5rem 0; }
+  .result-card { background: var(--color-background-secondary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-top: 1rem; }
+  .result-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 0.5px solid var(--color-border-tertiary); font-size: 14px; }
+  .result-row:last-child { border-bottom: none; }
+  .result-label { color: var(--color-text-secondary); }
+  .result-value { font-weight: 500; color: var(--color-text-primary); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--border-radius-md); font-size: 13px; font-weight: 500; }
+  .badge-ok { background: var(--color-background-success); color: var(--color-text-success); }
+  .badge-warn { background: var(--color-background-danger); color: var(--color-text-danger); }
+  .anomaly-block { margin-top: 1rem; border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; }
+  .anomaly-ok { background: var(--color-background-success); border: 0.5px solid var(--color-border-success); }
+  .anomaly-warn { background: var(--color-background-danger); border: 0.5px solid var(--color-border-danger); }
+  .anomaly-title { font-size: 15px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .anomaly-ok .anomaly-title { color: var(--color-text-success); }
+  .anomaly-warn .anomaly-title { color: var(--color-text-danger); }
+  .anomaly-detail { font-size: 13px; margin-top: 8px; color: var(--color-text-secondary); }
+  .anomaly-warn .anomaly-detail { color: var(--color-text-danger); opacity: 0.85; }
+  .route-tag { font-size: 11px; padding: 2px 7px; border-radius: var(--border-radius-md); background: var(--color-background-info); color: var(--color-text-info); }
+  .calc-btn { width: 100%; margin-top: 1.25rem; padding: 10px; font-size: 15px; cursor: pointer; }
+  .hidden { display: none; }
+  .form-note { font-size: 12px; color: var(--color-text-tertiary); margin-top: 4px; }
+</style>
+
+<div class="calc-wrap">
+  <h2 class="sr-only">藥品盤點盤差異常判斷計算器</h2>
+
+  <div class="row">
+    <div class="field">
+      <label>分類</label>
+      <select id="category" onchange="updateRouteField()">
+        <option value="western">西藥類</option>
+        <option value="tcm">中藥類</option>
+      </select>
+    </div>
+    <div class="field" id="route-field">
+      <label>劑型類別</label>
+      <select id="route">
+        <option value="oral">口服（7O）</option>
+        <option value="external">外用（7E）</option>
+        <option value="injection">針劑（7I）</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="field">
+      <label>藥品名稱</label>
+      <input type="text" id="drug-name" placeholder="如：Aspirin 100mg" />
+    </div>
+    <div class="field">
+      <label>料號</label>
+      <input type="text" id="drug-code" placeholder="如：W-001234" />
+    </div>
+  </div>
+
+  <hr class="divider" />
+
+  <div class="row-3">
+    <div class="field">
+      <label>盤差數量</label>
+      <input type="number" id="diff-qty" placeholder="可為負數" step="any" />
+      <div class="form-note">帳量 − 實際盤點量</div>
+    </div>
+    <div class="field">
+      <label>月均耗用量</label>
+      <input type="number" id="monthly-use" placeholder="0" step="any" min="0" />
+    </div>
+    <div class="field">
+      <label>凍結單價（$）</label>
+      <input type="number" id="unit-price" placeholder="0" step="any" min="0" />
+    </div>
+  </div>
+
+  <button class="calc-btn" onclick="calculate()">
+    <i class="ti ti-calculator" aria-hidden="true"></i> 計算並判斷異常
+  </button>
+
+  <div id="result-section" class="hidden">
+    <hr class="divider" />
+
+    <div style="display:flex; align-items:center; gap:10px; margin-bottom: 1rem;">
+      <span style="font-size:15px; font-weight:500;" id="res-drug-name"></span>
+      <span class="route-tag" id="res-route-tag"></span>
+      <span style="font-size:13px; color:var(--color-text-secondary);" id="res-drug-code"></span>
+    </div>
+
+    <div class="result-card">
+      <div class="result-row">
+        <span class="result-label">盤差數量</span>
+        <span class="result-value" id="res-diff"></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">金額差異（盤差 × 單價）</span>
+        <span class="result-value" id="res-amount"></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">容許率（|盤差| / 月均耗用量）</span>
+        <span class="result-value" id="res-rate"></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">金額異常閾值</span>
+        <span class="result-value" id="res-amount-threshold"></span>
+      </div>
+      <div class="result-row">
+        <span class="result-label">容許率異常閾值</span>
+        <span class="result-value" id="res-rate-threshold"></span>
+      </div>
+    </div>
+
+    <div id="result-anomaly"></div>
+  </div>
+</div>
+
+<script>
+function updateRouteField() {
+  const cat = document.getElementById('category').value;
+  const rf = document.getElementById('route-field');
+  rf.style.opacity = cat === 'tcm' ? '0.4' : '1';
+  rf.style.pointerEvents = cat === 'tcm' ? 'none' : 'auto';
+}
+
+function calculate() {
+  const category = document.getElementById('category').value;
+  const route = document.getElementById('route').value;
+  const drugName = document.getElementById('drug-name').value.trim() || '（未輸入）';
+  const drugCode = document.getElementById('drug-code').value.trim();
+  const diffQty = parseFloat(document.getElementById('diff-qty').value);
+  const monthlyUse = parseFloat(document.getElementById('monthly-use').value);
+  const unitPrice = parseFloat(document.getElementById('unit-price').value);
+
+  if (isNaN(diffQty) || isNaN(monthlyUse) || isNaN(unitPrice)) {
+    alert('請確認盤差數量、月均耗用量與單價均已填寫。');
+    return;
+  }
+
+  const absDiff = Math.abs(diffQty);
+  const amount = absDiff * unitPrice;
+  const rate = monthlyUse > 0 ? absDiff / monthlyUse : null;
+
+  let amountThreshold, rateThreshold, routeLabel;
+  if (category === 'western') {
+    amountThreshold = 10000;
+    if (route === 'oral') { rateThreshold = 0.005; routeLabel = '口服（7O）'; }
+    else if (route === 'external') { rateThreshold = 0.001; routeLabel = '外用（7E）'; }
+    else { rateThreshold = 0.001; routeLabel = '針劑（7I）'; }
+  } else {
+    amountThreshold = 300;
+    rateThreshold = 0.01;
+    routeLabel = '中藥類';
+  }
+
+  const amountAbnormal = amount > amountThreshold;
+  const rateAbnormal = rate !== null && rate > rateThreshold;
+  const isAbnormal = amountAbnormal || rateAbnormal;
+
+  document.getElementById('res-drug-name').textContent = drugName;
+  document.getElementById('res-drug-code').textContent = drugCode ? `料號：${drugCode}` : '';
+  document.getElementById('res-route-tag').textContent = routeLabel;
+
+  document.getElementById('res-diff').textContent = `${diffQty > 0 ? '+' : ''}${diffQty} 件`;
+  document.getElementById('res-amount').textContent = `$${amount.toLocaleString('zh-TW', {minimumFractionDigits:1, maximumFractionDigits:1})}`;
+  document.getElementById('res-rate').textContent = rate !== null ? `${(rate * 100).toFixed(4)}%` : '無法計算（月均耗用量為 0）';
+  document.getElementById('res-amount-threshold').textContent = `$${amountThreshold.toLocaleString('zh-TW')}`;
+  document.getElementById('res-rate-threshold').textContent = `${(rateThreshold * 100).toFixed(2)}%（${rateThreshold}）`;
+
+  let reasons = [];
+  if (amountAbnormal) reasons.push(`金額差異 $${amount.toFixed(0)} 超過閾值 $${amountThreshold.toLocaleString('zh-TW')}`);
+  if (rateAbnormal) reasons.push(`容許率 ${(rate * 100).toFixed(4)}% 超過閾值 ${(rateThreshold * 100).toFixed(2)}%`);
+
+  const anomalyDiv = document.getElementById('result-anomaly');
+  if (isAbnormal) {
+    anomalyDiv.innerHTML = `
+      <div class="anomaly-block anomaly-warn">
+        <div class="anomaly-title">
+          <i class="ti ti-alert-circle" aria-hidden="true"></i>
+          判定：異常（需呈報）
+        </div>
+        <div class="anomaly-detail">${reasons.join('<br>')}</div>
+      </div>`;
+  } else {
+    anomalyDiv.innerHTML = `
+      <div class="anomaly-block anomaly-ok">
+        <div class="anomaly-title">
+          <i class="ti ti-circle-check" aria-hidden="true"></i>
+          判定：正常（在容許範圍內）
+        </div>
+        <div class="anomaly-detail">金額差異與容許率均未超出閾值。</div>
+      </div>`;
+  }
+
+  document.getElementById('result-section').classList.remove('hidden');
+}
+
+updateRouteField();
+</script>
